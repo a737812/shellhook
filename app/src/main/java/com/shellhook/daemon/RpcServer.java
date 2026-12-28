@@ -93,6 +93,14 @@ public class RpcServer {
             } else if ("diag".equals(cmd)) {
                 resp.put("ok", true);
                 resp.put("items", diag());
+            } else if ("extract".equals(cmd)) {
+                try {
+                    resp.put("ok", true);
+                    resp.put("out", extractAgent());
+                } catch (Exception e) {
+                    resp.put("ok", false);
+                    resp.put("out", "extract failed: " + e);
+                }
             } else if ("sh".equals(cmd)) {
                 JSONArray a = req.optJSONArray("args");
                 if (a == null || a.length() == 0) {
@@ -115,6 +123,36 @@ public class RpcServer {
             } catch (Exception ignored) {}
         }
         return resp;
+    }
+
+    /** 从 APK（java.class.path）里解出 assets/libshellhook_agent.so 到 /data/local/tmp/shellhook_agent.so */
+    private String extractAgent() throws Exception {
+        String cp = System.getProperty("java.class.path", "");
+        String apk = null;
+        for (String p : cp.split(":")) {
+            if (p.endsWith(".apk") && new java.io.File(p).exists()) { apk = p; break; }
+        }
+        if (apk == null) throw new Exception("apk not found in java.class.path=" + cp);
+        java.util.zip.ZipFile zf = new java.util.zip.ZipFile(apk);
+        try {
+            java.util.zip.ZipEntry e = zf.getEntry("assets/libshellhook_agent.so");
+            if (e == null) throw new Exception("assets/libshellhook_agent.so missing in " + apk);
+            java.io.File out = new java.io.File("/data/local/tmp/shellhook_agent.so");
+            java.io.InputStream in = zf.getInputStream(e);
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(out);
+            try {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+            } finally {
+                try { in.close(); } catch (Exception ignored) {}
+                try { fo.close(); } catch (Exception ignored) {}
+            }
+            out.setExecutable(true, false);
+            return out.getAbsolutePath();
+        } finally {
+            zf.close();
+        }
     }
 
     /** 校验后执行白名单命令，返回 exit code，并把合并后的 stdout/stderr 写进 resp.out */

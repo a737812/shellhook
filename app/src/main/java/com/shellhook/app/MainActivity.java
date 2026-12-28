@@ -94,6 +94,10 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { doClickText(); }
         });
 
+        addButton(root, "8. JVMTI attach（上方输入目标包名，仅 debuggable）", new View.OnClickListener() {
+            @Override public void onClick(View v) { doAttach(); }
+        });
+
         ScrollView sv = new ScrollView(this);
         sv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -272,5 +276,34 @@ public class MainActivity extends Activity {
             return;
         }
         log("clickByText(\"" + s + "\") -> " + HookAccessibilityService.clickByText(s));
+    }
+
+    /** L3b: 对 debuggable 目标做 JVMTI attach（不改 APK 的进程内注入） */
+    private void doAttach() {
+        final String pkg = cmdInput.getText().toString().trim();
+        if (pkg.isEmpty()) {
+            log("先在上方输入目标包名（必须是 debuggable 的 app）");
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    JSONObject ex = Rpc.call("extract", null);
+                    if (!ex.optBoolean("ok", false)) {
+                        log("提取 agent.so 失败: " + ex.optString("out"));
+                        return;
+                    }
+                    String so = ex.optString("out", "").trim();
+                    log("agent.so -> " + so);
+                    JSONObject at = Rpc.call("sh", arr("am", "attach-agent", pkg, so));
+                    log("am attach-agent " + pkg + " -> " + at.optString("out", "").trim());
+                    log("看 logcat: logcat -d -s ShellHookAgent");
+                    JSONObject lg = Rpc.call("sh", arr("logcat", "-d", "-s", "ShellHookAgent"));
+                    log(lg.optString("out", "").trim());
+                } catch (Exception e) {
+                    log("attach 失败: " + e);
+                }
+            }
+        }).start();
     }
 }

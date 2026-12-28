@@ -32,6 +32,29 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           fi
 
+      - name: Build JVMTI agent (arm64-v8a)
+        run: |
+          set -e
+          NDK="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            NDK=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)
+          fi
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+            echo "NDK not found, installing via $SDKM"
+            "$SDKM" --install "ndk;26.1.10909125" > /dev/null
+            NDK=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          echo "NDK=$NDK"
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          if [ ! -x "$CC" ]; then
+            CC=$(ls "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android*-clang | head -1)
+          fi
+          echo "CC=$CC"
+          mkdir -p app/src/main/assets
+          "$CC" -shared -fPIC -O2 -o app/src/main/assets/libshellhook_agent.so app/src/main/jni/agent.c -llog
+          ls -la app/src/main/assets
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 

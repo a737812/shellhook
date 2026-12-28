@@ -69,7 +69,9 @@ public class HookAccessibilityService extends AccessibilityService {
         if (vid != null) sb.append(" #").append(vid);
         if (txt != null && txt.length() > 0) sb.append(" text=\"").append(txt).append("\"");
         if (desc != null && desc.length() > 0) sb.append(" desc=\"").append(desc).append("\"");
-        sb.append(" ").append(n.getBoundsInScreen());
+        android.graphics.Rect rc = new android.graphics.Rect();
+        n.getBoundsInScreen(rc);
+        sb.append(" ").append(rc);
         if (n.isClickable()) sb.append(" [clickable]");
         sb.append("\n");
         int cc = n.getChildCount();
