@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShellHook</string>
+    <string name="acc_desc">ShellHook 无障碍观测面：读取当前窗口节点树并按文本点击（UI 层 hook，对任意 app 生效）</string>
+</resources>

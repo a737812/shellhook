@@ -84,6 +84,16 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { doExec(); }
         });
 
+        addButton(root, "5. 启用无障碍（经 shell 写 secure settings）", new View.OnClickListener() {
+            @Override public void onClick(View v) { doEnableAccessibility(); }
+        });
+        addButton(root, "6. Dump 当前界面节点树（L3a）", new View.OnClickListener() {
+            @Override public void onClick(View v) { doDumpTree(); }
+        });
+        addButton(root, "7. 按上方输入文本点击", new View.OnClickListener() {
+            @Override public void onClick(View v) { doClickText(); }
+        });
+
         ScrollView sv = new ScrollView(this);
         sv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -220,5 +230,47 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    private static JSONArray arr(String... xs) {
+        JSONArray a = new JSONArray();
+        for (String s : xs) a.put(s);
+        return a;
+    }
+
+    /** L3a: 用 shell 权限直接写 secure settings 打开无障碍服务（不用进系统设置点） */
+    private void doEnableAccessibility() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    final String comp = "com.shellhook.app/com.shellhook.app.HookAccessibilityService";
+                    JSONObject g = Rpc.call("sh", arr("settings", "get", "secure", "enabled_accessibility_services"));
+                    String cur = g.optString("out", "").trim();
+                    if ("null".equals(cur)) cur = "";
+                    String next = cur.isEmpty() ? comp : (cur.contains(comp) ? cur : cur + ":" + comp);
+                    JSONObject p1 = Rpc.call("sh", arr("settings", "put", "secure", "enabled_accessibility_services", next));
+                    JSONObject p2 = Rpc.call("sh", arr("settings", "put", "secure", "accessibility_enabled", "1"));
+                    log("无障碍开关: out=" + p1.optString("out", "").trim() + " | " + p2.optString("out", "").trim());
+                    log("  enabled_accessibility_services = " + next);
+                    log("  若未立即生效，去 设置→无障碍 手动打开「ShellHook 无障碍观测面」一次");
+                } catch (Exception e) {
+                    log("启用无障碍失败: " + e);
+                }
+            }
+        }).start();
+    }
+
+    private void doDumpTree() {
+        log("=== 无障碍节点树（L3a） ===");
+        log(HookAccessibilityService.dumpTree());
+    }
+
+    private void doClickText() {
+        String s = cmdInput.getText().toString().trim();
+        if (s.isEmpty()) {
+            log("先在上方输入要点击的文本");
+            return;
+        }
+        log("clickByText(\"" + s + "\") -> " + HookAccessibilityService.clickByText(s));
     }
 }
