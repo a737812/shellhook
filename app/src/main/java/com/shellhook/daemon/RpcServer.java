@@ -31,7 +31,7 @@ public class RpcServer {
     /** 只允许这些可执行文件；命令行参数逐项校验，绝不经过 sh -c */
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
             "pm", "am", "settings", "cmd", "appops", "dumpsys", "getprop",
-            "id", "getenforce", "uname", "logcat", "wm", "input"
+            "id", "getenforce", "uname", "logcat", "wm", "input", "device_config"
     ));
 
     private final int port;

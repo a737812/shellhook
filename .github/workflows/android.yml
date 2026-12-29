@@ -52,7 +52,9 @@ jobs:
           fi
           echo "CC=$CC"
           mkdir -p app/src/main/assets
-          "$CC" -shared -fPIC -O2 -o app/src/main/assets/libshellhook_agent.so app/src/main/jni/agent.c -llog
+          "$CC" -shared -fPIC -O2 \
+            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
+            -o app/src/main/assets/libshellhook_agent.so app/src/main/jni/agent.c -llog
           ls -la app/src/main/assets
 
       - name: Build debug APK

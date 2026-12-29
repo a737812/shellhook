@@ -1,11 +1,19 @@
 #include <jni.h>
+#include <jvmti.h>
 #include <android/log.h>
+#include <stdarg.h>
 #include <string.h>
 
 #define TAG "ShellHookAgent"
 
-static void logi(const char* msg) {
-    __android_log_print(ANDROID_LOG_INFO, TAG, "%s", msg);
+static jvmtiEnv* g_jvmti = NULL;
+static volatile int g_method_hits = 0;
+
+static void logi(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    __android_log_vprint(ANDROID_LOG_INFO, TAG, fmt, ap);
+    va_end(ap);
 }
 
 static void jniLog(JNIEnv* env, const char* msg) {
@@ -44,9 +52,32 @@ static void tryToast(JNIEnv* env, const char* msg) {
     }
 }
 
+/* JVMTI 方法进入事件回调 —— 证明我们真的 hook 进了 ART 的方法调用路径（采样 8 条后自动关掉） */
+static void JNICALL cbMethodEntry(jvmtiEnv* jvmti, JNIEnv* env, jthread thread, jmethodID method) {
+    if (g_method_hits >= 8) return;
+    g_method_hits++;
+    char* name = NULL;
+    char* sig = NULL;
+    char* clsig = NULL;
+    jclass cls = NULL;
+    if ((*jvmti)->GetMethodName(jvmti, method, &name, &sig, NULL) == JVMTI_ERROR_NONE) {
+        if ((*jvmti)->GetMethodDeclaringClass(jvmti, method, &cls) == JVMTI_ERROR_NONE && cls != NULL) {
+            (*jvmti)->GetClassSignature(jvmti, cls, &clsig, NULL);
+        }
+        logi("METHOD_ENTRY %s%s.%s", clsig ? clsig : "?", name ? name : "?", sig ? sig : "");
+        if (name) (*jvmti)->Deallocate(jvmti, (unsigned char*)name);
+        if (sig) (*jvmti)->Deallocate(jvmti, (unsigned char*)sig);
+        if (clsig) (*jvmti)->Deallocate(jvmti, (unsigned char*)clsig);
+    }
+    if (g_method_hits >= 8) {
+        (*jvmti)->SetEventNotificationMode(jvmti, JVMTI_DISABLE, JVMTI_EVENT_METHOD_ENTRY, NULL);
+        logi("method-entry sampling stopped (8 hits)");
+    }
+}
+
 /*
  * 由 `am attach-agent <pkg> /data/local/tmp/shellhook_agent.so` 加载到目标进程。
- * JVMTI 的 Agent_OnAttach 入口 —— 只要它跑起来，就证明「不改 APK 的进程内注入」成立。
+ * 做了三件事：Log 标记 / Toast 提示 / JVMTI MethodEntry 事件 hook（采样）。
  */
 JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM* vm, char* options, void* reserved) {
     JNIEnv* env = NULL;
@@ -57,8 +88,27 @@ JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM* vm, char* options, void* reserved)
     logi("Agent_OnAttach: attached into target process!");
     jniLog(env, "JVMTI agent attached: shell-only hook demo");
     if (options != NULL && options[0] != '\0') {
-        __android_log_print(ANDROID_LOG_INFO, TAG, "options=%s", options);
+        logi("options=%s", options);
     }
     tryToast(env, "ShellHook: JVMTI agent attached");
+
+    if ((*vm)->GetEnv(vm, (void**)&g_jvmti, JVMTI_VERSION_1_2) == JNI_OK && g_jvmti != NULL) {
+        jvmtiCapabilities caps;
+        memset(&caps, 0, sizeof(caps));
+        caps.can_generate_method_entry_events = 1;
+        jvmtiError e = (*g_jvmti)->AddCapabilities(g_jvmti, &caps);
+        if (e == JVMTI_ERROR_NONE) {
+            jvmtiEventCallbacks cb;
+            memset(&cb, 0, sizeof(cb));
+            cb.MethodEntry = &cbMethodEntry;
+            (*g_jvmti)->SetEventCallbacks(g_jvmti, &cb, (jint)sizeof(cb));
+            (*g_jvmti)->SetEventNotificationMode(g_jvmti, JVMTI_ENABLE, JVMTI_EVENT_METHOD_ENTRY, NULL);
+            logi("JVMTI method-entry hook ENABLED (sampled, 8 hits)");
+        } else {
+            logi("AddCapabilities failed: %d", (int)e);
+        }
+    } else {
+        logi("jvmtiEnv unavailable");
+    }
     return JNI_OK;
 }
