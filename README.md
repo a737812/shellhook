@@ -68,3 +68,16 @@ push 到 `main` 即跑 GitHub Actions（JDK 17 + Gradle 8.7 + AGP 8.5.2 + runner
 - [x] M3 无障碍观测面
 - [x] M4 JVMTI agent
 - [x] M5 Release v0.1.0
+
+## v0.2.0（大版本）
+
+- **UI 重做**：Jetpack Compose + **Material 3**（动态取色 dynamicColor，Android 12+）；
+  底部 NavigationBar 4 个 tab：**概览 / 诊断 / Hook / 终端**
+  - 概览：daemon 连接徽章（5s 心跳轮询）、启动命令卡、能力结论卡
+  - 诊断：L1 能力矩阵卡片列表 + 结论生成
+  - Hook：L3a 无障碍（启用 / Dump 节点树 / 按文本点击）+ L3b JVMTI（包名 → 提取 agent.so → attach → 自动拉 logcat）
+  - 终端：白名单命令输入 + 预设 chip（点击直接执行）+ 自动滚底的等宽日志
+- **L3b 升级**：agent 里加入 JVMTI `MethodEntry` 事件 hook（采样 8 条方法进入事件后自动关闭）——
+  从「能 attach」升级为真的挂到了 ART 的方法调用路径上。
+- **L2 升级**：白名单加入 `device_config`。
+- 版本：`versionCode 2` / `versionName 0.2.0`。打 tag `v0.2.0` 自动由 Actions 创建 Release 并上传 APK。

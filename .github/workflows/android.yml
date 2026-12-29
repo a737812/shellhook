@@ -3,6 +3,7 @@ name: android
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
@@ -76,3 +77,20 @@ jobs:
           name: shellhook-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Release on tag
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: false
+          body: |
+            ShellHook v0.2.0 — Material 3 (Jetpack Compose) 界面 + 完整功能。
+
+            - L1 诊断仪：shell 能力矩阵实测 + 结论
+            - L2 Shell Daemon：app_process + 127.0.0.1:39271 RPC（含 device_config）
+            - L3a 无障碍观测面：节点树 dump / 按文本点击
+            - L3b JVMTI agent：attach + MethodEntry 事件级 hook 采样
+            - UI：Jetpack Compose + Material 3（动态配色 / 4 tab：概览·诊断·Hook·终端）
+
+            安装后打开 App → 概览页「复制启动命令」→ 在 adb / Shizuku shell 粘贴执行 → 测试连接 → 运行诊断。
