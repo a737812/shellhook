@@ -240,7 +240,8 @@ fun ShellHookApp() {
             val at = withContext(Dispatchers.IO) {
                 runCatching { Rpc.call("sh", JSONArray(listOf("am", "attach-agent", p, so))) }.getOrNull()
             }
-            var out = "so: $so\nattach: ${at?.optString("out", "").trim()}\n(日志: logcat -d -s ShellHookAgent)"
+            val attachOut = at?.optString("out", "")?.trim().orEmpty()
+            var out = "so: $so\nattach: $attachOut\n(日志: logcat -d -s ShellHookAgent)"
             val lg = withContext(Dispatchers.IO) {
                 runCatching { Rpc.call("sh", JSONArray(listOf("logcat", "-d", "-s", "ShellHookAgent"))) }.getOrNull()
             }
